@@ -333,14 +333,9 @@
       <span class="pill">TX: <b id="stTx">0</b></span>
       <span class="pill" id="stErrPill">ERR: <b id="stErr">0x00</b></span>
       <span class="pill">WiFi: <b id="stRssi">--</b></span>
-      <button id="btnTarget" title="Configure ESP32 URL for standalone hosting">Target URL</button>
+      <button id="btnAuth" title="Login / Change Password">Password</button>
     </div>
   </header>
-
-    <div id="targetHint" class="hidden" style="background:#1c2128;border-bottom:1px solid #d29922;padding:7px 14px;font-size:12px;color:#e3b341;display:flex;justify-content:space-between;align-items:center;gap:8px;">
-      <span>External host detected: click <b>Target URL</b> (top-right) and paste your ESP32 Remote URL (<code>https://esp32-tunnel-waa0.onrender.com/my-canhacker/?key=...</code>) from the Serial Monitor.</span>
-      <button onclick="document.getElementById('btnTarget').click()">Set Target URL</button>
-    </div>
 
   <div class="toolbar">
     <div class="group">
@@ -532,17 +527,26 @@
     </section>
   </main>
 
-  <!-- TARGET URL MODAL -->
-  <div id="targetModal" class="modal-bg hidden">
+  <!-- PASSWORD LOGIN MODAL -->
+  <div id="authModal" class="modal-bg hidden">
     <div class="modal">
-      <h3 style="margin:0;">ESP32 Target URL</h3>
+      <h3 style="margin:0;">CANHacker Connect</h3>
       <p style="margin:0; color:var(--muted); font-size:12px;">
-        Leave blank when viewing directly from the ESP32 or Tunnel URL. When hosting on GitHub Pages / Netlify, paste your Tunnel URL (e.g. <code>https://esp32-tunnel-waa0.onrender.com/my-canhacker/?key=YOUR_KEY</code>) or LAN IP (<code>http://192.168.x.x</code>).
+        Enter the ESP32 tunnel password (set as <code>tunnelPassword</code> in <code>CAN_BUS_ESP32.ino</code>).
       </p>
-      <input type="text" id="targetUrlInput" placeholder="e.g. https://esp32-tunnel-waa0.onrender.com/my-canhacker/?key=...">
-      <div style="display:flex; justify-content:flex-end; gap:8px;">
-        <button id="btnCloseTarget">Cancel</button>
-        <button id="btnSaveTarget" class="primary">Save</button>
+      <div id="authErr" style="color:var(--red); font-size:12px;" class="hidden"></div>
+      <input type="password" id="authPassInput" placeholder="Enter password">
+      <label class="chk"><input type="checkbox" id="authRemember" checked>Remember password on this device</label>
+      <details style="font-size:12px; color:var(--muted);">
+        <summary style="cursor:pointer;">Advanced: Relay / ESP32 URL</summary>
+        <input type="text" id="authUrlInput" style="width:100%; margin-top:6px;" placeholder="https://esp32-tunnel-waa0.onrender.com/my-canhacker">
+      </details>
+      <div style="display:flex; justify-content:space-between; gap:8px;">
+        <button id="btnClearAuth" class="danger">Logout</button>
+        <div style="display:flex; gap:8px;">
+          <button id="btnCloseAuth">Cancel</button>
+          <button id="btnSaveAuth" class="primary">Connect</button>
+        </div>
       </div>
     </div>
   </div>
@@ -551,11 +555,17 @@
     const $ = id => document.getElementById(id);
     const STORAGE_COMMENTS = "canhacker_comments_v1";
     const STORAGE_TARGET = "canhacker_target_url_v1";
+    const STORAGE_PASS = "canhacker_password_v1";
     const STORAGE_TXLIST = "canhacker_txlist_v1";
+    const DEFAULT_REMOTE_URL = "https://esp32-tunnel-waa0.onrender.com/my-canhacker";
 
-    const urlTarget = new URLSearchParams(location.search).get("target");
-    if (urlTarget) localStorage.setItem(STORAGE_TARGET, urlTarget.trim().replace(/\/+$/, ""));
-    let apiBase = (localStorage.getItem(STORAGE_TARGET) || "").replace(/\/+$/, "");
+    const isExternalHost = (location.protocol === "file:") ||
+      /github\.io|netlify|pages\.dev|web\.app|firebaseapp/i.test(location.hostname);
+
+    const qp = new URLSearchParams(location.search);
+    if (qp.get("target")) localStorage.setItem(STORAGE_TARGET, qp.get("target").trim().replace(/\/+$/, ""));
+    let apiBase = (localStorage.getItem(STORAGE_TARGET) || (isExternalHost ? DEFAULT_REMOTE_URL : "")).replace(/\/+$/, "");
+    let tunnelPass = qp.get("key") || localStorage.getItem(STORAGE_PASS) || "";
     let paused = false;
     let busOpen = true;
     let busMode = "listen";
@@ -598,8 +608,9 @@
         if (!p.endsWith("/")) p += "/";
         url = p + path;
       }
-      if (target.key) {
-        url += (url.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(target.key);
+      const key = tunnelPass || target.key;
+      if (key) {
+        url += (url.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(key);
       }
       return url;
     }
@@ -909,7 +920,8 @@
         const res = await fetch(api("api/state?since=" + lastSeq));
         if (!res.ok) throw new Error("HTTP " + res.status);
         const j = await res.json();
-        $("targetHint").classList.add("hidden");
+        $("authModal").classList.add("hidden");
+        $("authErr").classList.add("hidden");
         updateStatusUI(j);
 
         const seen = new Set();
@@ -943,13 +955,16 @@
       } catch (err) {
         const msg = String(err.message || "");
         let label = "OFFLINE";
-        if (!apiBase && /github\.io|netlify|pages\.dev|web\.app|firebaseapp/i.test(location.hostname)) {
-          label = "OFFLINE (Set Target URL)";
-          $("targetHint").classList.remove("hidden");
-        } else if (msg.includes("401")) label = "OFFLINE (401 Bad Key)";
-        else if (msg.includes("404")) label = "OFFLINE (404 ESP32 Offline)";
-        else if (msg.includes("502") || msg.includes("503")) label = "OFFLINE (ESP32 Disconnected)";
-        else if (msg.includes("429")) label = "OFFLINE (429 Rate Limit)";
+        if (msg.includes("401")) {
+          label = "OFFLINE (Wrong Password)";
+          openAuthModal("Wrong password — please try again.");
+        } else if (msg.includes("404")) {
+          label = "OFFLINE (ESP32 Not Connected)";
+        } else if (msg.includes("502") || msg.includes("503")) {
+          label = "OFFLINE (ESP32 Disconnected)";
+        } else if (msg.includes("429")) {
+          label = "OFFLINE (429 Rate Limit)";
+        }
         $("connPill").textContent = label;
         $("connPill").className = "pill err";
       } finally {
@@ -1217,33 +1232,67 @@
       e.target.value = "";
     };
 
-    $("btnTarget").onclick = () => {
-      $("targetUrlInput").value = apiBase;
-      $("targetModal").classList.remove("hidden");
+    function openAuthModal(errText = "") {
+      $("authPassInput").value = tunnelPass;
+      $("authUrlInput").value = apiBase || DEFAULT_REMOTE_URL;
+      if (errText) {
+        $("authErr").textContent = errText;
+        $("authErr").classList.remove("hidden");
+      } else {
+        $("authErr").classList.add("hidden");
+      }
+      $("authModal").classList.remove("hidden");
+      setTimeout(() => $("authPassInput").focus(), 50);
+    }
+
+    $("btnAuth").onclick = () => openAuthModal();
+    $("btnCloseAuth").onclick = () => $("authModal").classList.add("hidden");
+    $("btnClearAuth").onclick = () => {
+      tunnelPass = "";
+      localStorage.removeItem(STORAGE_PASS);
+      localStorage.removeItem(STORAGE_TARGET);
+      apiBase = isExternalHost ? DEFAULT_REMOTE_URL : "";
+      $("authPassInput").value = "";
+      toast("Logged out");
     };
-    $("btnCloseTarget").onclick = () => $("targetModal").classList.add("hidden");
-    $("btnSaveTarget").onclick = () => {
-      apiBase = $("targetUrlInput").value.trim().replace(/\/+$/, "");
-      localStorage.setItem(STORAGE_TARGET, apiBase);
-      $("targetModal").classList.add("hidden");
-      if (apiBase.includes("onrender.com") || apiBase.includes("key=")) {
+    $("btnSaveAuth").onclick = () => {
+      tunnelPass = $("authPassInput").value.trim();
+      const customUrl = $("authUrlInput").value.trim().replace(/\/+$/, "");
+      if (customUrl && customUrl !== DEFAULT_REMOTE_URL) {
+        apiBase = customUrl;
+        localStorage.setItem(STORAGE_TARGET, apiBase);
+      } else {
+        localStorage.removeItem(STORAGE_TARGET);
+        apiBase = isExternalHost ? DEFAULT_REMOTE_URL : "";
+      }
+      if ($("authRemember").checked && tunnelPass) {
+        localStorage.setItem(STORAGE_PASS, tunnelPass);
+      } else {
+        localStorage.removeItem(STORAGE_PASS);
+      }
+      $("authModal").classList.add("hidden");
+      if (apiBase.includes("onrender.com") || tunnelPass) {
         $("pollRate").value = "1200";
         restartPollTimer();
       }
       lastSeq = 0;
       loadCommentsFromEsp();
       pollOnce();
-      toast("Target URL updated");
     };
+    $("authPassInput").onkeydown = e => { if (e.key === "Enter") $("btnSaveAuth").click(); };
 
     // Default faster poll on LAN, rate-limit-safe 1200ms on tunnel
-    const isTunnel = location.hostname.includes("onrender.com") || apiBase.includes("onrender.com") || (new URLSearchParams(location.search).has("key"));
+    const isTunnel = isExternalHost || location.hostname.includes("onrender.com") || apiBase.includes("onrender.com") || !!tunnelPass;
     $("pollRate").value = isTunnel ? "1200" : "400";
 
     // Init
     renderTxList();
-    loadCommentsFromEsp();
-    pollOnce();
+    if (isExternalHost && !tunnelPass) {
+      openAuthModal();
+    } else {
+      loadCommentsFromEsp();
+      pollOnce();
+    }
     restartPollTimer();
   </script>
 </body>
