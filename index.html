@@ -337,6 +337,11 @@
     </div>
   </header>
 
+    <div id="targetHint" class="hidden" style="background:#1c2128;border-bottom:1px solid #d29922;padding:7px 14px;font-size:12px;color:#e3b341;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <span>External host detected: click <b>Target URL</b> (top-right) and paste your ESP32 Remote URL (<code>https://esp32-tunnel-waa0.onrender.com/my-canhacker/?key=...</code>) from the Serial Monitor.</span>
+      <button onclick="document.getElementById('btnTarget').click()">Set Target URL</button>
+    </div>
+
   <div class="toolbar">
     <div class="group">
       <label class="lbl">Bitrate</label>
@@ -548,6 +553,8 @@
     const STORAGE_TARGET = "canhacker_target_url_v1";
     const STORAGE_TXLIST = "canhacker_txlist_v1";
 
+    const urlTarget = new URLSearchParams(location.search).get("target");
+    if (urlTarget) localStorage.setItem(STORAGE_TARGET, urlTarget.trim().replace(/\/+$/, ""));
     let apiBase = (localStorage.getItem(STORAGE_TARGET) || "").replace(/\/+$/, "");
     let paused = false;
     let busOpen = true;
@@ -902,6 +909,7 @@
         const res = await fetch(api("api/state?since=" + lastSeq));
         if (!res.ok) throw new Error("HTTP " + res.status);
         const j = await res.json();
+        $("targetHint").classList.add("hidden");
         updateStatusUI(j);
 
         const seen = new Set();
@@ -933,7 +941,16 @@
           lastSeq = j.seq;
         }
       } catch (err) {
-        $("connPill").textContent = "OFFLINE";
+        const msg = String(err.message || "");
+        let label = "OFFLINE";
+        if (!apiBase && /github\.io|netlify|pages\.dev|web\.app|firebaseapp/i.test(location.hostname)) {
+          label = "OFFLINE (Set Target URL)";
+          $("targetHint").classList.remove("hidden");
+        } else if (msg.includes("401")) label = "OFFLINE (401 Bad Key)";
+        else if (msg.includes("404")) label = "OFFLINE (404 ESP32 Offline)";
+        else if (msg.includes("502") || msg.includes("503")) label = "OFFLINE (ESP32 Disconnected)";
+        else if (msg.includes("429")) label = "OFFLINE (429 Rate Limit)";
+        $("connPill").textContent = label;
         $("connPill").className = "pill err";
       } finally {
         inFlight = false;
