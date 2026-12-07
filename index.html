@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>CANHacker Web — ESP32 + MCP2515</title>
+  <title>CANHacker Web</title>
   <style>
     :root {
       --bg: #0d1117;
@@ -597,24 +597,23 @@
       }
     }
 
-    function api(path) {
-      const target = parseTarget(apiBase);
-      let url;
-      if (target.base) {
-        url = target.base + "/" + path;
-      } else {
-        let p = location.pathname || "/";
-        if (p.endsWith(".html")) p = p.replace(/[^/]+$/, "");
-        if (!p.endsWith("/")) p += "/";
-        url = p + path;
-      }
-      const key = tunnelPass || target.key;
-      if (key) {
-        url += (url.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(key);
-      }
-      return url;
-    }
-
+	function api(path) {
+		const target = parseTarget(apiBase);
+		let url;
+		// If a custom base URL is set, use it (rarely needed for the tunnel)
+		if (target.base) {
+			url = target.base + "/" + path;
+		} else {
+        // CRITICAL: Build a RELATIVE URL. 
+        // This is what makes it work through the tunnel sub-path.
+			url = path; 
+			}
+		const key = tunnelPass || target.key;
+		if (key) {
+			url += (url.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(key);
+		}
+		return url;
+	}
     function fmtId(id, ext) {
       const hex = (id >>> 0).toString(16).toUpperCase();
       return "0x" + hex.padStart(ext ? 8 : 3, "0");
