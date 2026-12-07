@@ -321,41 +321,25 @@
   <header>
     <div class="brand">
       <span>CANHacker Web</span>
-      <span class="sub">ESP32 + MCP2515</span>
+      
       <span id="connPill" class="pill err">OFFLINE</span>
     </div>
     <div class="stats-bar">
       <span class="pill">Mode: <b id="stMode">--</b></span>
-      <span class="pill">Bus: <b id="stRate">--</b></span>
+      <span class="pill">Bus: <b id="stRate">500k / 8MHz</b></span>
       <span class="pill">FPS: <b id="stFps">0</b></span>
       <span class="pill">IDs: <b id="stIds">0</b></span>
       <span class="pill">RX: <b id="stRx">0</b></span>
       <span class="pill">TX: <b id="stTx">0</b></span>
       <span class="pill" id="stErrPill">ERR: <b id="stErr">0x00</b></span>
       <span class="pill">WiFi: <b id="stRssi">--</b></span>
-      <button id="btnAuth" title="Login / Change Password">Password</button>
+      <button type="button" id="btnAuth" title="Login / Change Password">Password</button>
     </div>
   </header>
 
   <div class="toolbar">
     <div class="group">
-      <label class="lbl">Bitrate</label>
-      <select id="cfgBitrate">
-        <option value="10">10 kbps</option>
-        <option value="20">20 kbps</option>
-        <option value="50">50 kbps</option>
-        <option value="100">100 kbps</option>
-        <option value="125">125 kbps</option>
-        <option value="250">250 kbps</option>
-        <option value="500" selected>500 kbps</option>
-        <option value="1000">1000 kbps</option>
-      </select>
-      <label class="lbl">Clock</label>
-      <select id="cfgClock">
-        <option value="8" selected>8 MHz</option>
-        <option value="16">16 MHz</option>
-        <option value="20">20 MHz</option>
-      </select>
+      <!-- REMOVED BITRATE AND CLOCK SELECTION -->
       <label class="lbl">Mode</label>
       <select id="cfgMode">
         <option value="listen" selected>Listen-Only</option>
@@ -405,7 +389,6 @@
   </div>
 
   <main>
-    <!-- MONITOR TAB -->
     <section id="tab-monitor">
       <div class="table-wrap">
         <table>
@@ -428,7 +411,6 @@
       </div>
     </section>
 
-    <!-- TRACE TAB -->
     <section id="tab-trace" class="hidden">
       <div style="display:flex; gap:10px; align-items:center; margin-bottom:6px;">
         <label class="chk"><input type="checkbox" id="chkAutoScroll" checked>Auto-scroll</label>
@@ -457,7 +439,6 @@
       </div>
     </section>
 
-    <!-- PERIODIC TX LIST TAB -->
     <section id="tab-txlist" class="hidden">
       <div class="table-wrap">
         <table>
@@ -475,28 +456,20 @@
             </tr>
           </thead>
           <tbody id="txListBody">
-            <tr><td colspan="9" class="empty-msg">No periodic TX entries. Add one using the Transmit panel below.</td></tr>
+            <tr><td colspan="9" class="empty-msg">No periodic TX entries.</td></tr>
           </tbody>
         </table>
       </div>
     </section>
 
-    <!-- LAWICEL CONSOLE TAB -->
     <section id="tab-lawicel" class="hidden">
       <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
         <input type="text" id="lawInput" class="mono" placeholder="Command e.g. V, v, N, S6, O, L, C, t1208001122334455667788" style="flex:1; min-width:240px;">
         <button id="btnLawSend" class="primary">Send Command</button>
-        <button onclick="sendLaw('V')">V (Ver)</button>
-        <button onclick="sendLaw('N')">N (Serial)</button>
-        <button onclick="sendLaw('S6')">S6 (500k)</button>
-        <button onclick="sendLaw('L')">L (Listen)</button>
-        <button onclick="sendLaw('O')">O (Open)</button>
-        <button onclick="sendLaw('C')">C (Close)</button>
       </div>
       <div id="lawLog" class="term-box">Lawicel / CanHacker ASCII console ready.\nSupported: V, v, N, S0..S8, O, L, C, t..., T..., r..., R..., Z0, Z1\n</div>
     </section>
 
-    <!-- TRANSMIT PANEL (always visible below like CanHacker) -->
     <section class="tx-panel">
       <div class="tx-header">
         <strong>Transmit CAN Frame</strong>
@@ -527,25 +500,20 @@
     </section>
   </main>
 
-  <!-- PASSWORD LOGIN MODAL -->
   <div id="authModal" class="modal-bg hidden">
     <div class="modal">
       <h3 style="margin:0;">CANHacker Connect</h3>
       <p style="margin:0; color:var(--muted); font-size:12px;">
-        Enter the ESP32 tunnel password (set as <code>tunnelPassword</code> in <code>CAN_BUS_ESP32.ino</code>).
+        Enter the ESP32 tunnel password.
       </p>
       <div id="authErr" style="color:var(--red); font-size:12px;" class="hidden"></div>
-      <input type="password" id="authPassInput" placeholder="Enter password">
+      <input type="password" id="authPassInput" placeholder="Enter password" autocomplete="off">
       <label class="chk"><input type="checkbox" id="authRemember" checked>Remember password on this device</label>
-      <details style="font-size:12px; color:var(--muted);">
-        <summary style="cursor:pointer;">Advanced: Relay / ESP32 URL</summary>
-        <input type="text" id="authUrlInput" style="width:100%; margin-top:6px;" placeholder="https://esp32-tunnel-waa0.onrender.com/my-canhacker">
-      </details>
-      <div style="display:flex; justify-content:space-between; gap:8px;">
-        <button id="btnClearAuth" class="danger">Logout</button>
+      <div style="display:flex; justify-content:space-between; gap:8px; margin-top: 5px;">
+        <button type="button" id="btnClearAuth" class="danger">Logout</button>
         <div style="display:flex; gap:8px;">
-          <button id="btnCloseAuth">Cancel</button>
-          <button id="btnSaveAuth" class="primary">Connect</button>
+          <button type="button" id="btnCloseAuth">Cancel</button>
+          <button type="button" id="btnSaveAuth" class="primary">Connect</button>
         </div>
       </div>
     </div>
@@ -575,8 +543,7 @@
     let sortBy = "id";
     let sortAsc = true;
 
-    // State maps
-    const monitorMap = new Map(); // key -> {key,id,ext,rtr,dlc,data,prevData,period,count,trEl,cells}
+    const monitorMap = new Map();
     let traceRows = [];
     let comments = {};
     let txList = [];
@@ -597,23 +564,21 @@
       }
     }
 
-	function api(path) {
-		const target = parseTarget(apiBase);
-		let url;
-		// If a custom base URL is set, use it (rarely needed for the tunnel)
-		if (target.base) {
-			url = target.base + "/" + path;
-		} else {
-        // CRITICAL: Build a RELATIVE URL. 
-        // This is what makes it work through the tunnel sub-path.
-			url = path; 
-			}
-		const key = tunnelPass || target.key;
-		if (key) {
-			url += (url.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(key);
-		}
-		return url;
-	}
+    function api(path) {
+      const target = parseTarget(apiBase);
+      let url;
+      if (target.base) {
+        url = target.base + "/" + path;
+      } else {
+        url = path; 
+      }
+      const key = tunnelPass || target.key;
+      if (key) {
+        url += (url.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(key);
+      }
+      return url;
+    }
+
     function fmtId(id, ext) {
       const hex = (id >>> 0).toString(16).toUpperCase();
       return "0x" + hex.padStart(ext ? 8 : 3, "0");
@@ -706,24 +671,19 @@
 
     function renderMonitorRow(entry) {
       const tr = document.createElement("tr");
-
       const tdId = document.createElement("td");
       tdId.className = "id-cell";
       tdId.innerHTML = `${fmtId(entry.id, entry.ext)}<span class="badge ${entry.ext ? "b-ext" : "b-std"}">${entry.ext ? "EXT" : "STD"}</span>` +
         (entry.rtr ? `<span class="badge b-rtr">RTR</span>` : "");
-
       const tdDlc = document.createElement("td");
       const tdData = document.createElement("td");
       const dataWrap = document.createElement("div");
       dataWrap.className = "data-bytes";
       tdData.appendChild(dataWrap);
-
       const tdAscii = document.createElement("td");
       tdAscii.className = "ascii-col";
-
       const tdPeriod = document.createElement("td");
       const tdCount = document.createElement("td");
-
       const tdCmt = document.createElement("td");
       const inp = document.createElement("input");
       inp.type = "text";
@@ -731,18 +691,13 @@
       inp.placeholder = "Add comment...";
       inp.value = comments[entry.key] || "";
       inp.addEventListener("change", () => saveComment(entry.key, inp.value, inp));
-      inp.addEventListener("keydown", e => {
-        if (e.key === "Enter") { inp.blur(); }
-      });
+      inp.addEventListener("keydown", e => { if (e.key === "Enter") { inp.blur(); } });
       tdCmt.appendChild(inp);
-
       const tdAct = document.createElement("td");
       const btnCopy = document.createElement("button");
       btnCopy.textContent = "→ TX";
-      btnCopy.title = "Copy frame to Transmit panel";
       btnCopy.onclick = () => copyToTx(entry);
       tdAct.appendChild(btnCopy);
-
       tr.append(tdId, tdDlc, tdData, tdAscii, tdPeriod, tdCount, tdCmt, tdAct);
       entry.tr = tr;
       entry.tdDlc = tdDlc;
@@ -759,17 +714,9 @@
       const asciiOn = $("chkAscii").checked;
       const bytes = hexToBytes(row.b, row.d);
       const prev = entry.prevBytes || [];
-
-      entry.id = row.i;
-      entry.ext = !!row.e;
-      entry.rtr = !!row.r;
-      entry.dlc = row.d;
-      entry.hex = row.b;
-      entry.period = row.p;
-      entry.count = row.n;
-
+      entry.id = row.i; entry.ext = !!row.e; entry.rtr = !!row.r; entry.dlc = row.d;
+      entry.hex = row.b; entry.period = row.p; entry.count = row.n;
       entry.tdDlc.textContent = row.d;
-
       if (row.r) {
         entry.dataWrap.innerHTML = `<span style="color:var(--muted)">RTR (Remote)</span>`;
       } else {
@@ -781,7 +728,6 @@
         entry.dataWrap.innerHTML = html || `<span style="color:var(--muted)">--</span>`;
       }
       entry.prevBytes = bytes;
-
       entry.tdAscii.textContent = row.r ? "" : bytesToAscii(row.b, row.d);
       entry.tdAscii.classList.toggle("hidden", !asciiOn);
       entry.tdPeriod.textContent = row.p > 0 ? row.p.toFixed(1) : "--";
@@ -796,11 +742,7 @@
       const tbody = $("monBody");
       const asciiOn = $("chkAscii").checked;
       document.querySelectorAll(".ascii-th").forEach(el => el.classList.toggle("hidden", !asciiOn));
-
-      const entries = Array.from(monitorMap.values()).filter(e =>
-        passesFilter(e.key, e.id, e.ext, e.rtr, e.hex || "")
-      );
-
+      const entries = Array.from(monitorMap.values()).filter(e => passesFilter(e.key, e.id, e.ext, e.rtr, e.hex || ""));
       entries.sort((a, b) => {
         let cmp = 0;
         if (sortBy === "id") cmp = a.id - b.id;
@@ -808,7 +750,6 @@
         else if (sortBy === "count") cmp = a.count - b.count;
         return sortAsc ? cmp : -cmp;
       });
-
       if (entries.length === 0) {
         if (!tbody.querySelector(".empty-msg")) {
           tbody.innerHTML = `<tr><td colspan="8" class="empty-msg">No matching CAN frames.</td></tr>`;
@@ -817,14 +758,10 @@
       }
       const empty = tbody.querySelector(".empty-msg");
       if (empty) empty.closest("tr").remove();
-
-      // Reorder DOM nodes without recreating inputs that might have focus
-      const activeEl = document.activeElement;
-      const isEditingComment = activeEl && activeEl.classList && activeEl.classList.contains("comment-input");
+      const isEditingComment = document.activeElement && document.activeElement.classList && document.activeElement.classList.contains("comment-input");
       if (!isEditingComment) {
         entries.forEach(e => tbody.appendChild(e.tr));
       }
-      // Hide non-matching rows if editing
       monitorMap.forEach(e => {
         const visible = entries.includes(e);
         if (e.tr.parentNode === tbody) {
@@ -840,10 +777,7 @@
       if (!frames || !frames.length) return;
       frames.forEach(f => {
         const key = rowKey(f.i, !!f.e);
-        traceRows.push({
-          q: f.q, ts: f.ts, rx: !!f.rx, id: f.i, ext: !!f.e, rtr: !!f.r,
-          dlc: f.d, hex: f.b, key
-        });
+        traceRows.push({ q: f.q, ts: f.ts, rx: !!f.rx, id: f.i, ext: !!f.e, rtr: !!f.r, dlc: f.d, hex: f.b, key });
       });
       if (traceRows.length > 500) traceRows = traceRows.slice(-500);
       renderTraceTable();
@@ -858,7 +792,7 @@
         tbody.innerHTML = `<tr><td colspan="8" class="empty-msg">No matching trace frames.</td></tr>`;
         return;
       }
-      const html = filtered.map(f => {
+      tbody.innerHTML = filtered.map(f => {
         const bytes = f.rtr ? "RTR" : hexToBytes(f.hex, f.dlc).join(" ");
         const asc = (asciiOn && !f.rtr) ? bytesToAscii(f.hex, f.dlc) : "";
         const cmt = (comments[f.key] || "").replace(/</g, "&lt;");
@@ -873,7 +807,6 @@
           <td>${cmt}</td>
         </tr>`;
       }).join("");
-      tbody.innerHTML = html;
       if ($("chkAutoScroll").checked) {
         const wrap = $("traceWrap");
         wrap.scrollTop = wrap.scrollHeight;
@@ -892,23 +825,15 @@
       $("stRx").textContent = j.rx;
       $("stTx").textContent = j.tx;
       $("stRssi").textContent = j.rssi + " dBm";
-      $("stErr").textContent = "0x" + (j.eflg || 0).toString(16).toUpperCase().padStart(2, "0") +
-        ` (R:${j.rec || 0}/T:${j.tec || 0})`;
+      $("stErr").textContent = "0x" + (j.eflg || 0).toString(16).toUpperCase().padStart(2, "0") + ` (R:${j.rec || 0}/T:${j.tec || 0})`;
       $("stErrPill").className = "pill " + (j.eflg ? "err" : "ok");
-
       const btn = $("btnToggleBus");
       btn.textContent = busOpen ? "Close CAN" : "Open CAN";
       btn.className = busOpen ? "danger" : "success";
-
       const canTx = busOpen && (busMode === "normal" || busMode === "loopback");
-      $("txNotice").textContent = !busOpen
-        ? "CAN channel is CLOSED."
-        : (canTx ? `Ready to transmit (${busMode.toUpperCase()} mode)` : "Listen-Only mode active — switch Mode to Normal or Loopback to transmit.");
+      $("txNotice").textContent = !busOpen ? "CAN channel is CLOSED." : (canTx ? `Ready to transmit (${busMode.toUpperCase()} mode)` : "Listen-Only mode active — switch Mode to Normal or Loopback to transmit.");
       $("txNotice").style.color = canTx ? "var(--green)" : "var(--amber)";
       $("btnSendOnce").disabled = !canTx;
-
-      if (document.activeElement !== $("cfgBitrate")) $("cfgBitrate").value = String(j.bitrate);
-      if (document.activeElement !== $("cfgClock")) $("cfgClock").value = String(j.clock);
       if (document.activeElement !== $("cfgMode")) $("cfgMode").value = busMode;
     }
 
@@ -922,7 +847,6 @@
         $("authModal").classList.add("hidden");
         $("authErr").classList.add("hidden");
         updateStatusUI(j);
-
         const seen = new Set();
         (j.m || []).forEach(row => {
           const key = rowKey(row.i, !!row.e);
@@ -935,7 +859,6 @@
           }
           updateMonitorRow(entry, row);
         });
-        // Remove rows cleared on ESP32
         monitorMap.forEach((_, k) => {
           if (!seen.has(k)) {
             const e = monitorMap.get(k);
@@ -944,18 +867,16 @@
           }
         });
         refreshMonitorTable();
-
-        if (j.t && j.t.length) {
-          appendTraceFrames(j.t);
-        }
-        if (typeof j.seq === "number") {
-          lastSeq = j.seq;
-        }
+        if (j.t && j.t.length) appendTraceFrames(j.t);
+        if (typeof j.seq === "number") lastSeq = j.seq;
       } catch (err) {
         const msg = String(err.message || "");
         let label = "OFFLINE";
         if (msg.includes("401")) {
           label = "OFFLINE (Wrong Password)";
+          paused = true; 
+          $("btnPause").textContent = "Resume UI";
+          $("btnPause").className = "primary";
           openAuthModal("Wrong password — please try again.");
         } else if (msg.includes("404")) {
           label = "OFFLINE (ESP32 Not Connected)";
@@ -1041,23 +962,13 @@
           </td>
         `;
         const chk = tr.querySelector("input[type=checkbox]");
-        chk.onchange = () => {
-          item.active = chk.checked;
-          localStorage.setItem(STORAGE_TXLIST, JSON.stringify(txList));
-        };
-        tr.querySelector(".btn-once").onclick = async () => {
-          if (await sendTxFrame(item)) { item.sent = (item.sent || 0) + 1; renderTxList(); }
-        };
-        tr.querySelector(".btn-del").onclick = () => {
-          txList.splice(idx, 1);
-          localStorage.setItem(STORAGE_TXLIST, JSON.stringify(txList));
-          renderTxList();
-        };
+        chk.onchange = () => { item.active = chk.checked; localStorage.setItem(STORAGE_TXLIST, JSON.stringify(txList)); };
+        tr.querySelector(".btn-once").onclick = async () => { if (await sendTxFrame(item)) { item.sent = (item.sent || 0) + 1; renderTxList(); } };
+        tr.querySelector(".btn-del").onclick = () => { txList.splice(idx, 1); localStorage.setItem(STORAGE_TXLIST, JSON.stringify(txList)); renderTxList(); };
         tbody.appendChild(tr);
       });
     }
 
-    // Periodic TX scheduler (runs in browser while page is open & bus is in Normal/Loopback)
     setInterval(async () => {
       if (!busOpen || (busMode !== "normal" && busMode !== "loopback")) return;
       const now = Date.now();
@@ -1090,7 +1001,6 @@
       pollOnce();
     }
 
-    // Event wiring
     document.querySelectorAll(".tab-btn").forEach(btn => {
       btn.onclick = () => {
         document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
@@ -1111,23 +1021,13 @@
     });
 
     $("btnToggleBus").onclick = async () => {
-      await postForm("api/config", {
-        open: busOpen ? "0" : "1",
-        mode: $("cfgMode").value,
-        bitrate: $("cfgBitrate").value,
-        clock: $("cfgClock").value
-      });
+      await postForm("api/config", { open: busOpen ? "0" : "1", mode: $("cfgMode").value, bitrate: 500, clock: 8 });
       toast(busOpen ? "CAN Channel Closed" : "CAN Channel Opened");
       pollOnce();
     };
 
     $("btnApplyCfg").onclick = async () => {
-      const res = await postForm("api/config", {
-        open: "1",
-        mode: $("cfgMode").value,
-        bitrate: $("cfgBitrate").value,
-        clock: $("cfgClock").value
-      });
+      const res = await postForm("api/config", { open: "1", mode: $("cfgMode").value, bitrate: 500, clock: 8 });
       if (res.ok) toast("MCP2515 config applied");
       else toast("Failed to apply config", true);
       pollOnce();
@@ -1232,13 +1132,12 @@
     };
 
     function openAuthModal(errText = "") {
-      $("authPassInput").value = tunnelPass;
-      $("authUrlInput").value = apiBase || DEFAULT_REMOTE_URL;
-      if (errText) {
+      if ($("authModal").classList.contains("hidden")) {
+        $("authPassInput").value = tunnelPass;
+      }
+      if (errText && $("authErr").textContent !== errText) {
         $("authErr").textContent = errText;
         $("authErr").classList.remove("hidden");
-      } else {
-        $("authErr").classList.add("hidden");
       }
       $("authModal").classList.remove("hidden");
       setTimeout(() => $("authPassInput").focus(), 50);
@@ -1256,7 +1155,8 @@
     };
     $("btnSaveAuth").onclick = () => {
       tunnelPass = $("authPassInput").value.trim();
-      const customUrl = $("authUrlInput").value.trim().replace(/\/+$/, "");
+      const customUrl = $("authUrlInput") ? $("authUrlInput").value.trim().replace(/\/+$/, "") : DEFAULT_REMOTE_URL;
+      
       if (customUrl && customUrl !== DEFAULT_REMOTE_URL) {
         apiBase = customUrl;
         localStorage.setItem(STORAGE_TARGET, apiBase);
@@ -1270,6 +1170,11 @@
         localStorage.removeItem(STORAGE_PASS);
       }
       $("authModal").classList.add("hidden");
+      
+      paused = false;
+      $("btnPause").textContent = "Pause UI";
+      $("btnPause").className = "";
+
       if (apiBase.includes("onrender.com") || tunnelPass) {
         $("pollRate").value = "1200";
         restartPollTimer();
@@ -1280,11 +1185,9 @@
     };
     $("authPassInput").onkeydown = e => { if (e.key === "Enter") $("btnSaveAuth").click(); };
 
-    // Default faster poll on LAN, rate-limit-safe 1200ms on tunnel
     const isTunnel = isExternalHost || location.hostname.includes("onrender.com") || apiBase.includes("onrender.com") || !!tunnelPass;
     $("pollRate").value = isTunnel ? "1200" : "400";
 
-    // Init
     renderTxList();
     if (isExternalHost && !tunnelPass) {
       openAuthModal();
