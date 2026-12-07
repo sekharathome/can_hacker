@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CANHacker Web — ESP32 + MCP2515</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --panel2: #1c222b;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #2f81f7;
+      --green: #3fb950;
+      --amber: #d29922;
+      --red: #f85149;
+      --cyan: #56d4dd;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.3px;
+    }
+    .brand span.sub {
+      font-weight: 500;
+      font-size: 11px;
+      color: var(--cyan);
+      background: rgba(86, 212, 221, 0.12);
+      border: 1px solid rgba(86, 212, 221, 0.3);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .stats-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+    }
+    .pill {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 6px;
+      color: var(--muted);
+    }
+    .pill b { color: var(--text); }
+    .pill.ok { border-color: rgba(63, 185, 80, 0.5); color: var(--green); }
+    .pill.warn { border-color: rgba(210, 153, 34, 0.5); color: var(--amber); }
+    .pill.err { border-color: rgba(248, 81, 73, 0.5); color: var(--red); }
+
+    .toolbar {
+      background: var(--panel2);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding-right: 8px;
+      border-right: 1px solid var(--border);
+    }
+    .group:last-child { border-right: none; }
+    label.lbl { color: var(--muted); font-size: 11.5px; }
+    select, input[type="text"], input[type="number"] {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 4px 7px;
+      font-size: 12px;
+      outline: none;
+    }
+    select:focus, input:focus { border-color: var(--accent); }
+    .mono { font-family: var(--mono); }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 5px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      font-weight: 500;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    button:hover { background: #262c36; border-color: #586069; }
+    button.primary { background: #1f6feb; border-color: #388bfd; color: #fff; }
+    button.primary:hover { background: #2c7bf0; }
+    button.success { background: #238636; border-color: #2ea043; color: #fff; }
+    button.success:hover { background: #2ea043; }
+    button.danger { background: #b62324; border-color: #f85149; color: #fff; }
+    button.danger:hover { background: #da3633; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .tabs {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 0 14px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .tab-btns { display: flex; gap: 4px; }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      padding: 9px 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .tab-btn:hover { color: var(--text); background: transparent; }
+    .tab-btn.active { color: var(--text); border-bottom-color: var(--accent); }
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 0;
+      flex-wrap: wrap;
+    }
+    .chk {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--muted);
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    main {
+      flex: 1;
+      overflow: auto;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .table-wrap {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: auto;
+      max-height: 58vh;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 12.5px;
+    }
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: var(--panel2);
+      color: var(--muted);
+      text-align: left;
+      padding: 7px 9px;
+      border-bottom: 1px solid var(--border);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+      user-select: none;
+    }
+    thead th.sortable { cursor: pointer; }
+    thead th.sortable:hover { color: var(--text); }
+    tbody tr { border-bottom: 1px solid #21262d; }
+    tbody tr:hover { background: rgba(255, 255, 255, 0.03); }
+    td { padding: 5px 9px; white-space: nowrap; vertical-align: middle; }
+    .id-cell { font-weight: 700; color: var(--cyan); }
+    .badge {
+      display: inline-block;
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      margin-left: 5px;
+      font-weight: 600;
+      vertical-align: middle;
+    }
+    .b-std { background: rgba(47, 129, 247, 0.18); color: #79c0ff; }
+    .b-ext { background: rgba(210, 153, 34, 0.2); color: #e3b341; }
+    .b-rtr { background: rgba(248, 81, 73, 0.2); color: #ff7b72; }
+    .b-rx { background: rgba(63, 185, 80, 0.18); color: var(--green); }
+    .b-tx { background: rgba(163, 113, 247, 0.22); color: #d2a8ff; }
+
+    .data-bytes { display: inline-flex; gap: 4px; }
+    .byte {
+      display: inline-block;
+      min-width: 22px;
+      text-align: center;
+      padding: 1px 3px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .byte.chg {
+      background: rgba(210, 153, 34, 0.35);
+      color: #ffd369;
+      font-weight: 700;
+    }
+    .ascii-col { color: var(--muted); font-size: 11.5px; }
+    .comment-input {
+      width: 100%;
+      min-width: 160px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text);
+      padding: 3px 6px;
+      border-radius: 4px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 12px;
+    }
+    .comment-input:hover { border-color: var(--border); background: var(--bg); }
+    .comment-input:focus { border-color: var(--accent); background: var(--bg); }
+    .comment-input.saved { border-color: var(--green); }
+
+    .tx-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .tx-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tx-form {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+    }
+    .tx-bytes { display: flex; gap: 4px; flex-wrap: wrap; }
+    .tx-bytes input {
+      width: 34px;
+      text-align: center;
+      font-family: var(--mono);
+      text-transform: uppercase;
+      padding: 4px 2px;
+    }
+    .hidden { display: none !important; }
+
+    .term-box {
+      background: #090c10;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+      height: 240px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      color: #a5d6ff;
+    }
+    .empty-msg {
+      text-align: center;
+      padding: 28px;
+      color: var(--muted);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+      display: flex; align-items: center; justify-content: center; z-index: 50;
+    }
+    .modal {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+      padding: 16px; width: 92%; max-width: 440px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .toast {
+      position: fixed; bottom: 16px; right: 16px; z-index: 60;
+      background: var(--panel2); border: 1px solid var(--border);
+      padding: 8px 13px; border-radius: 6px; font-size: 12px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>CANHacker Web</span>
+      <span class="sub">ESP32 + MCP2515</span>
+      <span id="connPill" class="pill err">OFFLINE</span>
+    </div>
+    <div class="stats-bar">
+      <span class="pill">Mode: <b id="stMode">--</b></span>
+      <span class="pill">Bus: <b id="stRate">--</b></span>
+      <span class="pill">FPS: <b id="stFps">0</b></span>
+      <span class="pill">IDs: <b id="stIds">0</b></span>
+      <span class="pill">RX: <b id="stRx">0</b></span>
+      <span class="pill">TX: <b id="stTx">0</b></span>
+      <span class="pill" id="stErrPill">ERR: <b id="stErr">0x00</b></span>
+      <span class="pill">WiFi: <b id="stRssi">--</b></span>
+      <button id="btnTarget" title="Configure ESP32 URL for standalone hosting">Target URL</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="group">
+      <label class="lbl">Bitrate</label>
+      <select id="cfgBitrate">
+        <option value="10">10 kbps</option>
+        <option value="20">20 kbps</option>
+        <option value="50">50 kbps</option>
+        <option value="100">100 kbps</option>
+        <option value="125">125 kbps</option>
+        <option value="250">250 kbps</option>
+        <option value="500" selected>500 kbps</option>
+        <option value="1000">1000 kbps</option>
+      </select>
+      <label class="lbl">Clock</label>
+      <select id="cfgClock">
+        <option value="8" selected>8 MHz</option>
+        <option value="16">16 MHz</option>
+        <option value="20">20 MHz</option>
+      </select>
+      <label class="lbl">Mode</label>
+      <select id="cfgMode">
+        <option value="listen" selected>Listen-Only</option>
+        <option value="normal">Normal (RX+TX)</option>
+        <option value="loopback">Loopback</option>
+      </select>
+      <button id="btnToggleBus" class="success">Open CAN</button>
+      <button id="btnApplyCfg">Apply</button>
+    </div>
+
+    <div class="group">
+      <button id="btnPause">Pause UI</button>
+      <button id="btnClear">Clear</button>
+      <label class="lbl">Poll</label>
+      <select id="pollRate">
+        <option value="200">200 ms</option>
+        <option value="400">400 ms</option>
+        <option value="800">800 ms</option>
+        <option value="1200" selected>1200 ms</option>
+        <option value="2000">2000 ms</option>
+      </select>
+      <label class="chk"><input type="checkbox" id="chkDiff" checked>Highlight Δ</label>
+      <label class="chk"><input type="checkbox" id="chkAscii" checked>ASCII</label>
+    </div>
+
+    <div class="group">
+      <button id="btnExportCsv">Export CSV</button>
+      <button id="btnExportComments">Export Comments</button>
+      <button id="btnImportComments">Import Comments</button>
+      <input type="file" id="fileComments" accept=".json" class="hidden">
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab-btns">
+      <button class="tab-btn active" data-tab="monitor">Monitor (ID Table)</button>
+      <button class="tab-btn" data-tab="trace">Trace (Rolling Log)</button>
+      <button class="tab-btn" data-tab="txlist">Periodic TX List</button>
+      <button class="tab-btn" data-tab="lawicel">Lawicel Console</button>
+    </div>
+    <div class="filter-bar">
+      <input type="text" id="filterText" placeholder="Filter ID, Data, Comment..." style="width:190px;">
+      <label class="chk"><input type="checkbox" id="fltStd" checked>STD</label>
+      <label class="chk"><input type="checkbox" id="fltExt" checked>EXT</label>
+      <label class="chk"><input type="checkbox" id="fltRtr" checked>RTR</label>
+    </div>
+  </div>
+
+  <main>
+    <!-- MONITOR TAB -->
+    <section id="tab-monitor">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="sortable" data-sort="id">ID ▲▼</th>
+              <th>DLC</th>
+              <th>Data (Hex)</th>
+              <th class="ascii-th">ASCII</th>
+              <th class="sortable" data-sort="period">Period (ms) ▲▼</th>
+              <th class="sortable" data-sort="count">Count ▲▼</th>
+              <th style="width:32%;">Comments (Editable)</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="monBody">
+            <tr><td colspan="8" class="empty-msg">Waiting for CAN frames...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TRACE TAB -->
+    <section id="tab-trace" class="hidden">
+      <div style="display:flex; gap:10px; align-items:center; margin-bottom:6px;">
+        <label class="chk"><input type="checkbox" id="chkAutoScroll" checked>Auto-scroll</label>
+        <button id="btnClearTrace">Clear Trace</button>
+        <button id="btnExportTrace">Export Trace CSV</button>
+        <span style="color:var(--muted); font-size:12px;">Showing last <b id="traceCount">0</b> frames (max 500 in browser)</span>
+      </div>
+      <div class="table-wrap" id="traceWrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Time (ms)</th>
+              <th>Dir</th>
+              <th>ID</th>
+              <th>DLC</th>
+              <th>Data (Hex)</th>
+              <th class="ascii-th">ASCII</th>
+              <th>Comment</th>
+            </tr>
+          </thead>
+          <tbody id="traceBody">
+            <tr><td colspan="8" class="empty-msg">No trace frames yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- PERIODIC TX LIST TAB -->
+    <section id="tab-txlist" class="hidden">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Active</th>
+              <th>ID</th>
+              <th>Type</th>
+              <th>DLC</th>
+              <th>Data</th>
+              <th>Period (ms)</th>
+              <th>Sent</th>
+              <th>Comment</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="txListBody">
+            <tr><td colspan="9" class="empty-msg">No periodic TX entries. Add one using the Transmit panel below.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- LAWICEL CONSOLE TAB -->
+    <section id="tab-lawicel" class="hidden">
+      <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+        <input type="text" id="lawInput" class="mono" placeholder="Command e.g. V, v, N, S6, O, L, C, t1208001122334455667788" style="flex:1; min-width:240px;">
+        <button id="btnLawSend" class="primary">Send Command</button>
+        <button onclick="sendLaw('V')">V (Ver)</button>
+        <button onclick="sendLaw('N')">N (Serial)</button>
+        <button onclick="sendLaw('S6')">S6 (500k)</button>
+        <button onclick="sendLaw('L')">L (Listen)</button>
+        <button onclick="sendLaw('O')">O (Open)</button>
+        <button onclick="sendLaw('C')">C (Close)</button>
+      </div>
+      <div id="lawLog" class="term-box">Lawicel / CanHacker ASCII console ready.\nSupported: V, v, N, S0..S8, O, L, C, t..., T..., r..., R..., Z0, Z1\n</div>
+    </section>
+
+    <!-- TRANSMIT PANEL (always visible below like CanHacker) -->
+    <section class="tx-panel">
+      <div class="tx-header">
+        <strong>Transmit CAN Frame</strong>
+        <span id="txNotice" style="color:var(--amber); font-size:12px;">Listen-Only mode active — switch Mode to Normal or Loopback to transmit.</span>
+      </div>
+      <div class="tx-form">
+        <label class="lbl">ID (Hex)</label>
+        <input type="text" id="txId" class="mono" value="120" style="width:90px; text-transform:uppercase;">
+        <label class="chk"><input type="checkbox" id="txExt">EXT (29-bit)</label>
+        <label class="chk"><input type="checkbox" id="txRtr">RTR</label>
+        <label class="lbl">DLC</label>
+        <input type="number" id="txDlc" min="0" max="8" value="8" style="width:52px;">
+        <div class="tx-bytes" id="txBytes">
+          <input type="text" maxlength="2" value="00">
+          <input type="text" maxlength="2" value="00">
+          <input type="text" maxlength="2" value="00">
+          <input type="text" maxlength="2" value="00">
+          <input type="text" maxlength="2" value="00">
+          <input type="text" maxlength="2" value="00">
+          <input type="text" maxlength="2" value="00">
+          <input type="text" maxlength="2" value="00">
+        </div>
+        <button id="btnSendOnce" class="primary">Send Once</button>
+        <label class="lbl">Period (ms)</label>
+        <input type="number" id="txPeriod" min="50" step="50" value="500" style="width:72px;">
+        <button id="btnAddPeriodic">+ Add Periodic</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- TARGET URL MODAL -->
+  <div id="targetModal" class="modal-bg hidden">
+    <div class="modal">
+      <h3 style="margin:0;">ESP32 Target URL</h3>
+      <p style="margin:0; color:var(--muted); font-size:12px;">
+        Leave blank when viewing directly from the ESP32 or Tunnel URL. When hosting on GitHub Pages / Netlify, paste your Tunnel URL (e.g. <code>https://esp32-tunnel-waa0.onrender.com/my-canhacker/?key=YOUR_KEY</code>) or LAN IP (<code>http://192.168.x.x</code>).
+      </p>
+      <input type="text" id="targetUrlInput" placeholder="e.g. https://esp32-tunnel-waa0.onrender.com/my-canhacker/?key=...">
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button id="btnCloseTarget">Cancel</button>
+        <button id="btnSaveTarget" class="primary">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const STORAGE_COMMENTS = "canhacker_comments_v1";
+    const STORAGE_TARGET = "canhacker_target_url_v1";
+    const STORAGE_TXLIST = "canhacker_txlist_v1";
+
+    let apiBase = (localStorage.getItem(STORAGE_TARGET) || "").replace(/\/+$/, "");
+    let paused = false;
+    let busOpen = true;
+    let busMode = "listen";
+    let lastSeq = 0;
+    let inFlight = false;
+    let pollTimer = null;
+    let sortBy = "id";
+    let sortAsc = true;
+
+    // State maps
+    const monitorMap = new Map(); // key -> {key,id,ext,rtr,dlc,data,prevData,period,count,trEl,cells}
+    let traceRows = [];
+    let comments = {};
+    let txList = [];
+
+    try { comments = JSON.parse(localStorage.getItem(STORAGE_COMMENTS) || "{}"); } catch {}
+    try { txList = JSON.parse(localStorage.getItem(STORAGE_TXLIST) || "[]"); } catch {}
+
+    function parseTarget(raw) {
+      raw = (raw || "").trim();
+      if (!raw) return { base: "", key: new URLSearchParams(location.search).get("key") || "" };
+      try {
+        const u = new URL(raw);
+        const key = u.searchParams.get("key") || "";
+        const base = (u.origin + u.pathname).replace(/\/+$/, "");
+        return { base, key };
+      } catch {
+        return { base: raw.replace(/\/+$/, ""), key: "" };
+      }
+    }
+
+    function api(path) {
+      const target = parseTarget(apiBase);
+      let url;
+      if (target.base) {
+        url = target.base + "/" + path;
+      } else {
+        let p = location.pathname || "/";
+        if (p.endsWith(".html")) p = p.replace(/[^/]+$/, "");
+        if (!p.endsWith("/")) p += "/";
+        url = p + path;
+      }
+      if (target.key) {
+        url += (url.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(target.key);
+      }
+      return url;
+    }
+
+    function fmtId(id, ext) {
+      const hex = (id >>> 0).toString(16).toUpperCase();
+      return "0x" + hex.padStart(ext ? 8 : 3, "0");
+    }
+
+    function rowKey(id, ext) {
+      return (ext ? "E_" : "S_") + (id >>> 0).toString(16).toUpperCase().padStart(ext ? 8 : 3, "0");
+    }
+
+    function hexToBytes(hex, dlc) {
+      const out = [];
+      for (let i = 0; i < dlc; i++) {
+        out.push(hex.substr(i * 2, 2).toUpperCase() || "00");
+      }
+      return out;
+    }
+
+    function bytesToAscii(hex, dlc) {
+      let s = "";
+      for (let i = 0; i < dlc; i++) {
+        const b = parseInt(hex.substr(i * 2, 2), 16);
+        s += (b >= 32 && b <= 126) ? String.fromCharCode(b) : ".";
+      }
+      return s;
+    }
+
+    function toast(msg, isErr = false) {
+      const el = document.createElement("div");
+      el.className = "toast";
+      el.style.borderColor = isErr ? "var(--red)" : "var(--green)";
+      el.textContent = msg;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 2600);
+    }
+
+    async function postForm(path, params) {
+      const body = new URLSearchParams(params);
+      const res = await fetch(api(path), {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: body.toString()
+      });
+      return res;
+    }
+
+    async function loadCommentsFromEsp() {
+      try {
+        const res = await fetch(api("api/comments"));
+        if (!res.ok) return;
+        const remote = await res.json();
+        comments = Object.assign({}, comments, remote);
+        localStorage.setItem(STORAGE_COMMENTS, JSON.stringify(comments));
+        syncCommentInputs();
+      } catch {}
+    }
+
+    function syncCommentInputs() {
+      monitorMap.forEach((entry, key) => {
+        const inp = entry.commentInput;
+        if (inp && document.activeElement !== inp) {
+          inp.value = comments[key] || "";
+        }
+      });
+    }
+
+    async function saveComment(key, val, inpEl) {
+      const trimmed = val.trim();
+      if (trimmed) comments[key] = trimmed;
+      else delete comments[key];
+      localStorage.setItem(STORAGE_COMMENTS, JSON.stringify(comments));
+      if (inpEl) {
+        inpEl.classList.add("saved");
+        setTimeout(() => inpEl.classList.remove("saved"), 800);
+      }
+      try {
+        await postForm("api/comment", { k: key, c: trimmed });
+      } catch {}
+    }
+
+    function passesFilter(key, id, ext, rtr, hexData) {
+      if (!ext && !$("fltStd").checked) return false;
+      if (ext && !$("fltExt").checked) return false;
+      if (rtr && !$("fltRtr").checked) return false;
+      const q = $("filterText").value.trim().toLowerCase();
+      if (!q) return true;
+      const idStr = fmtId(id, ext).toLowerCase();
+      const cmt = (comments[key] || "").toLowerCase();
+      return idStr.includes(q) || hexData.toLowerCase().includes(q) || cmt.includes(q);
+    }
+
+    function renderMonitorRow(entry) {
+      const tr = document.createElement("tr");
+
+      const tdId = document.createElement("td");
+      tdId.className = "id-cell";
+      tdId.innerHTML = `${fmtId(entry.id, entry.ext)}<span class="badge ${entry.ext ? "b-ext" : "b-std"}">${entry.ext ? "EXT" : "STD"}</span>` +
+        (entry.rtr ? `<span class="badge b-rtr">RTR</span>` : "");
+
+      const tdDlc = document.createElement("td");
+      const tdData = document.createElement("td");
+      const dataWrap = document.createElement("div");
+      dataWrap.className = "data-bytes";
+      tdData.appendChild(dataWrap);
+
+      const tdAscii = document.createElement("td");
+      tdAscii.className = "ascii-col";
+
+      const tdPeriod = document.createElement("td");
+      const tdCount = document.createElement("td");
+
+      const tdCmt = document.createElement("td");
+      const inp = document.createElement("input");
+      inp.type = "text";
+      inp.className = "comment-input";
+      inp.placeholder = "Add comment...";
+      inp.value = comments[entry.key] || "";
+      inp.addEventListener("change", () => saveComment(entry.key, inp.value, inp));
+      inp.addEventListener("keydown", e => {
+        if (e.key === "Enter") { inp.blur(); }
+      });
+      tdCmt.appendChild(inp);
+
+      const tdAct = document.createElement("td");
+      const btnCopy = document.createElement("button");
+      btnCopy.textContent = "→ TX";
+      btnCopy.title = "Copy frame to Transmit panel";
+      btnCopy.onclick = () => copyToTx(entry);
+      tdAct.appendChild(btnCopy);
+
+      tr.append(tdId, tdDlc, tdData, tdAscii, tdPeriod, tdCount, tdCmt, tdAct);
+      entry.tr = tr;
+      entry.tdDlc = tdDlc;
+      entry.dataWrap = dataWrap;
+      entry.tdAscii = tdAscii;
+      entry.tdPeriod = tdPeriod;
+      entry.tdCount = tdCount;
+      entry.commentInput = inp;
+      return tr;
+    }
+
+    function updateMonitorRow(entry, row) {
+      const diffOn = $("chkDiff").checked;
+      const asciiOn = $("chkAscii").checked;
+      const bytes = hexToBytes(row.b, row.d);
+      const prev = entry.prevBytes || [];
+
+      entry.id = row.i;
+      entry.ext = !!row.e;
+      entry.rtr = !!row.r;
+      entry.dlc = row.d;
+      entry.hex = row.b;
+      entry.period = row.p;
+      entry.count = row.n;
+
+      entry.tdDlc.textContent = row.d;
+
+      if (row.r) {
+        entry.dataWrap.innerHTML = `<span style="color:var(--muted)">RTR (Remote)</span>`;
+      } else {
+        let html = "";
+        for (let i = 0; i < bytes.length; i++) {
+          const chg = diffOn && prev[i] !== undefined && prev[i] !== bytes[i];
+          html += `<span class="byte${chg ? " chg" : ""}">${bytes[i]}</span>`;
+        }
+        entry.dataWrap.innerHTML = html || `<span style="color:var(--muted)">--</span>`;
+      }
+      entry.prevBytes = bytes;
+
+      entry.tdAscii.textContent = row.r ? "" : bytesToAscii(row.b, row.d);
+      entry.tdAscii.classList.toggle("hidden", !asciiOn);
+      entry.tdPeriod.textContent = row.p > 0 ? row.p.toFixed(1) : "--";
+      entry.tdCount.textContent = row.n;
+      if (document.activeElement !== entry.commentInput) {
+        const expected = comments[entry.key] || "";
+        if (entry.commentInput.value !== expected) entry.commentInput.value = expected;
+      }
+    }
+
+    function refreshMonitorTable() {
+      const tbody = $("monBody");
+      const asciiOn = $("chkAscii").checked;
+      document.querySelectorAll(".ascii-th").forEach(el => el.classList.toggle("hidden", !asciiOn));
+
+      const entries = Array.from(monitorMap.values()).filter(e =>
+        passesFilter(e.key, e.id, e.ext, e.rtr, e.hex || "")
+      );
+
+      entries.sort((a, b) => {
+        let cmp = 0;
+        if (sortBy === "id") cmp = a.id - b.id;
+        else if (sortBy === "period") cmp = a.period - b.period;
+        else if (sortBy === "count") cmp = a.count - b.count;
+        return sortAsc ? cmp : -cmp;
+      });
+
+      if (entries.length === 0) {
+        if (!tbody.querySelector(".empty-msg")) {
+          tbody.innerHTML = `<tr><td colspan="8" class="empty-msg">No matching CAN frames.</td></tr>`;
+        }
+        return;
+      }
+      const empty = tbody.querySelector(".empty-msg");
+      if (empty) empty.closest("tr").remove();
+
+      // Reorder DOM nodes without recreating inputs that might have focus
+      const activeEl = document.activeElement;
+      const isEditingComment = activeEl && activeEl.classList && activeEl.classList.contains("comment-input");
+      if (!isEditingComment) {
+        entries.forEach(e => tbody.appendChild(e.tr));
+      }
+      // Hide non-matching rows if editing
+      monitorMap.forEach(e => {
+        const visible = entries.includes(e);
+        if (e.tr.parentNode === tbody) {
+          e.tr.style.display = visible ? "" : "none";
+        } else if (visible) {
+          tbody.appendChild(e.tr);
+          e.tr.style.display = "";
+        }
+      });
+    }
+
+    function appendTraceFrames(frames) {
+      if (!frames || !frames.length) return;
+      frames.forEach(f => {
+        const key = rowKey(f.i, !!f.e);
+        traceRows.push({
+          q: f.q, ts: f.ts, rx: !!f.rx, id: f.i, ext: !!f.e, rtr: !!f.r,
+          dlc: f.d, hex: f.b, key
+        });
+      });
+      if (traceRows.length > 500) traceRows = traceRows.slice(-500);
+      renderTraceTable();
+    }
+
+    function renderTraceTable() {
+      const tbody = $("traceBody");
+      const asciiOn = $("chkAscii").checked;
+      const filtered = traceRows.filter(f => passesFilter(f.key, f.id, f.ext, f.rtr, f.hex));
+      $("traceCount").textContent = filtered.length;
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="empty-msg">No matching trace frames.</td></tr>`;
+        return;
+      }
+      const html = filtered.map(f => {
+        const bytes = f.rtr ? "RTR" : hexToBytes(f.hex, f.dlc).join(" ");
+        const asc = (asciiOn && !f.rtr) ? bytesToAscii(f.hex, f.dlc) : "";
+        const cmt = (comments[f.key] || "").replace(/</g, "&lt;");
+        return `<tr>
+          <td>${f.q}</td>
+          <td>${f.ts}</td>
+          <td><span class="badge ${f.rx ? "b-rx" : "b-tx"}">${f.rx ? "RX" : "TX"}</span></td>
+          <td class="id-cell">${fmtId(f.id, f.ext)}<span class="badge ${f.ext ? "b-ext" : "b-std"}">${f.ext ? "EXT" : "STD"}</span></td>
+          <td>${f.dlc}</td>
+          <td>${bytes}</td>
+          <td class="ascii-col${asciiOn ? "" : " hidden"}">${asc}</td>
+          <td>${cmt}</td>
+        </tr>`;
+      }).join("");
+      tbody.innerHTML = html;
+      if ($("chkAutoScroll").checked) {
+        const wrap = $("traceWrap");
+        wrap.scrollTop = wrap.scrollHeight;
+      }
+    }
+
+    function updateStatusUI(j) {
+      busOpen = !!j.open;
+      busMode = j.mode || "listen";
+      $("connPill").textContent = "ONLINE";
+      $("connPill").className = "pill ok";
+      $("stMode").textContent = busOpen ? busMode.toUpperCase() : "CLOSED";
+      $("stRate").textContent = j.bitrate + "k / " + j.clock + "MHz";
+      $("stFps").textContent = j.fps;
+      $("stIds").textContent = (j.m || []).length;
+      $("stRx").textContent = j.rx;
+      $("stTx").textContent = j.tx;
+      $("stRssi").textContent = j.rssi + " dBm";
+      $("stErr").textContent = "0x" + (j.eflg || 0).toString(16).toUpperCase().padStart(2, "0") +
+        ` (R:${j.rec || 0}/T:${j.tec || 0})`;
+      $("stErrPill").className = "pill " + (j.eflg ? "err" : "ok");
+
+      const btn = $("btnToggleBus");
+      btn.textContent = busOpen ? "Close CAN" : "Open CAN";
+      btn.className = busOpen ? "danger" : "success";
+
+      const canTx = busOpen && (busMode === "normal" || busMode === "loopback");
+      $("txNotice").textContent = !busOpen
+        ? "CAN channel is CLOSED."
+        : (canTx ? `Ready to transmit (${busMode.toUpperCase()} mode)` : "Listen-Only mode active — switch Mode to Normal or Loopback to transmit.");
+      $("txNotice").style.color = canTx ? "var(--green)" : "var(--amber)";
+      $("btnSendOnce").disabled = !canTx;
+
+      if (document.activeElement !== $("cfgBitrate")) $("cfgBitrate").value = String(j.bitrate);
+      if (document.activeElement !== $("cfgClock")) $("cfgClock").value = String(j.clock);
+      if (document.activeElement !== $("cfgMode")) $("cfgMode").value = busMode;
+    }
+
+    async function pollOnce() {
+      if (inFlight || paused) return;
+      inFlight = true;
+      try {
+        const res = await fetch(api("api/state?since=" + lastSeq));
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const j = await res.json();
+        updateStatusUI(j);
+
+        const seen = new Set();
+        (j.m || []).forEach(row => {
+          const key = rowKey(row.i, !!row.e);
+          seen.add(key);
+          let entry = monitorMap.get(key);
+          if (!entry) {
+            entry = { key, id: row.i, ext: !!row.e, rtr: !!row.r, dlc: row.d, period: row.p, count: row.n };
+            renderMonitorRow(entry);
+            monitorMap.set(key, entry);
+          }
+          updateMonitorRow(entry, row);
+        });
+        // Remove rows cleared on ESP32
+        monitorMap.forEach((_, k) => {
+          if (!seen.has(k)) {
+            const e = monitorMap.get(k);
+            if (e && e.tr) e.tr.remove();
+            monitorMap.delete(k);
+          }
+        });
+        refreshMonitorTable();
+
+        if (j.t && j.t.length) {
+          appendTraceFrames(j.t);
+        }
+        if (typeof j.seq === "number") {
+          lastSeq = j.seq;
+        }
+      } catch (err) {
+        $("connPill").textContent = "OFFLINE";
+        $("connPill").className = "pill err";
+      } finally {
+        inFlight = false;
+      }
+    }
+
+    function restartPollTimer() {
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(pollOnce, parseInt($("pollRate").value, 10) || 400);
+    }
+
+    function copyToTx(entry) {
+      $("txId").value = (entry.id >>> 0).toString(16).toUpperCase().padStart(entry.ext ? 8 : 3, "0");
+      $("txExt").checked = entry.ext;
+      $("txRtr").checked = entry.rtr;
+      $("txDlc").value = entry.dlc;
+      const inputs = $("txBytes").querySelectorAll("input");
+      const bytes = hexToBytes(entry.hex || "", entry.dlc);
+      inputs.forEach((inp, idx) => {
+        inp.value = bytes[idx] || "00";
+        inp.disabled = entry.rtr || idx >= entry.dlc;
+      });
+      toast("Loaded " + fmtId(entry.id, entry.ext) + " into TX");
+    }
+
+    function getTxFormValues() {
+      const id = $("txId").value.trim().replace(/^0x/i, "");
+      const ext = $("txExt").checked ? 1 : 0;
+      const rtr = $("txRtr").checked ? 1 : 0;
+      const dlc = Math.max(0, Math.min(8, parseInt($("txDlc").value, 10) || 0));
+      const inputs = $("txBytes").querySelectorAll("input");
+      let data = "";
+      for (let i = 0; i < dlc; i++) {
+        const b = (inputs[i].value || "00").replace(/[^0-9a-fA-F]/g, "").padStart(2, "0").slice(0, 2).toUpperCase();
+        data += b;
+      }
+      return { id, ext, rtr, dlc, data };
+    }
+
+    async function sendTxFrame(frame) {
+      try {
+        const res = await postForm("api/tx", frame);
+        const text = await res.text();
+        if (!res.ok) throw new Error(text || "TX failed");
+        return true;
+      } catch (err) {
+        toast(err.message, true);
+        return false;
+      }
+    }
+
+    function renderTxList() {
+      const tbody = $("txListBody");
+      if (!txList.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="empty-msg">No periodic TX entries. Add one using the Transmit panel below.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = "";
+      txList.forEach((item, idx) => {
+        const key = rowKey(parseInt(item.id, 16) || 0, !!item.ext);
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><input type="checkbox" ${item.active ? "checked" : ""}></td>
+          <td class="id-cell">0x${item.id.toUpperCase()}</td>
+          <td>${item.ext ? "EXT" : "STD"}${item.rtr ? " RTR" : ""}</td>
+          <td>${item.dlc}</td>
+          <td>${item.rtr ? "RTR" : item.data.match(/.{1,2}/g)?.join(" ") || "--"}</td>
+          <td>${item.period}</td>
+          <td>${item.sent || 0}</td>
+          <td>${(comments[key] || "").replace(/</g, "&lt;")}</td>
+          <td>
+            <button class="btn-once">Send</button>
+            <button class="btn-del danger">Del</button>
+          </td>
+        `;
+        const chk = tr.querySelector("input[type=checkbox]");
+        chk.onchange = () => {
+          item.active = chk.checked;
+          localStorage.setItem(STORAGE_TXLIST, JSON.stringify(txList));
+        };
+        tr.querySelector(".btn-once").onclick = async () => {
+          if (await sendTxFrame(item)) { item.sent = (item.sent || 0) + 1; renderTxList(); }
+        };
+        tr.querySelector(".btn-del").onclick = () => {
+          txList.splice(idx, 1);
+          localStorage.setItem(STORAGE_TXLIST, JSON.stringify(txList));
+          renderTxList();
+        };
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Periodic TX scheduler (runs in browser while page is open & bus is in Normal/Loopback)
+    setInterval(async () => {
+      if (!busOpen || (busMode !== "normal" && busMode !== "loopback")) return;
+      const now = Date.now();
+      for (const item of txList) {
+        if (!item.active) continue;
+        if (!item.lastSent || now - item.lastSent >= item.period) {
+          item.lastSent = now;
+          if (await sendTxFrame(item)) {
+            item.sent = (item.sent || 0) + 1;
+            if (!$("tab-txlist").classList.contains("hidden")) renderTxList();
+          }
+        }
+      }
+    }, 50);
+
+    async function sendLaw(cmdStr) {
+      const cmd = (cmdStr !== undefined ? cmdStr : $("lawInput").value).trim();
+      if (!cmd) return;
+      const log = $("lawLog");
+      log.textContent += "> " + cmd + "\n";
+      try {
+        const res = await postForm("api/lawicel", { cmd });
+        const txt = await res.text();
+        log.textContent += "< " + (txt || "[OK]") + "\n";
+      } catch (e) {
+        log.textContent += "! Error: " + e.message + "\n";
+      }
+      log.scrollTop = log.scrollHeight;
+      if (cmdStr === undefined) $("lawInput").value = "";
+      pollOnce();
+    }
+
+    // Event wiring
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        ["monitor", "trace", "txlist", "lawicel"].forEach(t => {
+          $("tab-" + t).classList.toggle("hidden", t !== btn.dataset.tab);
+        });
+      };
+    });
+
+    document.querySelectorAll("thead th.sortable").forEach(th => {
+      th.onclick = () => {
+        const field = th.dataset.sort;
+        if (sortBy === field) sortAsc = !sortAsc;
+        else { sortBy = field; sortAsc = true; }
+        refreshMonitorTable();
+      };
+    });
+
+    $("btnToggleBus").onclick = async () => {
+      await postForm("api/config", {
+        open: busOpen ? "0" : "1",
+        mode: $("cfgMode").value,
+        bitrate: $("cfgBitrate").value,
+        clock: $("cfgClock").value
+      });
+      toast(busOpen ? "CAN Channel Closed" : "CAN Channel Opened");
+      pollOnce();
+    };
+
+    $("btnApplyCfg").onclick = async () => {
+      const res = await postForm("api/config", {
+        open: "1",
+        mode: $("cfgMode").value,
+        bitrate: $("cfgBitrate").value,
+        clock: $("cfgClock").value
+      });
+      if (res.ok) toast("MCP2515 config applied");
+      else toast("Failed to apply config", true);
+      pollOnce();
+    };
+
+    $("btnPause").onclick = () => {
+      paused = !paused;
+      $("btnPause").textContent = paused ? "Resume UI" : "Pause UI";
+      $("btnPause").className = paused ? "primary" : "";
+    };
+
+    $("btnClear").onclick = async () => {
+      await postForm("api/clear", {});
+      monitorMap.clear();
+      $("monBody").innerHTML = `<tr><td colspan="8" class="empty-msg">Cleared. Waiting for CAN frames...</td></tr>`;
+      traceRows = [];
+      renderTraceTable();
+      toast("Cleared buffers");
+      pollOnce();
+    };
+
+    $("btnClearTrace").onclick = () => { traceRows = []; renderTraceTable(); };
+    $("pollRate").onchange = restartPollTimer;
+    ["filterText", "fltStd", "fltExt", "fltRtr", "chkAscii"].forEach(id => {
+      $(id).addEventListener("input", () => { refreshMonitorTable(); renderTraceTable(); });
+      $(id).addEventListener("change", () => { refreshMonitorTable(); renderTraceTable(); });
+    });
+
+    $("txDlc").oninput = () => {
+      const dlc = Math.max(0, Math.min(8, parseInt($("txDlc").value, 10) || 0));
+      const rtr = $("txRtr").checked;
+      $("txBytes").querySelectorAll("input").forEach((inp, i) => inp.disabled = rtr || i >= dlc);
+    };
+    $("txRtr").onchange = $("txDlc").oninput;
+
+    $("btnSendOnce").onclick = async () => {
+      const f = getTxFormValues();
+      if (await sendTxFrame(f)) {
+        toast("Sent 0x" + f.id.toUpperCase());
+        pollOnce();
+      }
+    };
+
+    $("btnAddPeriodic").onclick = () => {
+      const f = getTxFormValues();
+      f.period = Math.max(50, parseInt($("txPeriod").value, 10) || 500);
+      f.active = true;
+      f.sent = 0;
+      txList.push(f);
+      localStorage.setItem(STORAGE_TXLIST, JSON.stringify(txList));
+      renderTxList();
+      toast("Added periodic TX 0x" + f.id.toUpperCase());
+    };
+
+    $("btnLawSend").onclick = () => sendLaw();
+    $("lawInput").onkeydown = e => { if (e.key === "Enter") sendLaw(); };
+
+    function downloadFile(name, content, type) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([content], { type }));
+      a.download = name;
+      a.click();
+    }
+
+    $("btnExportCsv").onclick = () => {
+      let csv = "ID,Type,DLC,Data,Period_ms,Count,Comment\n";
+      monitorMap.forEach(e => {
+        const cmt = (comments[e.key] || "").replace(/"/g, '""');
+        csv += `${fmtId(e.id, e.ext)},${e.ext ? "EXT" : "STD"}${e.rtr ? "/RTR" : ""},${e.dlc},"${hexToBytes(e.hex || "", e.dlc).join(" ")}",${e.period.toFixed(1)},${e.count},"${cmt}"\n`;
+      });
+      downloadFile("canhacker_monitor.csv", csv, "text/csv");
+    };
+
+    $("btnExportTrace").onclick = () => {
+      let csv = "Seq,Time_ms,Dir,ID,Type,DLC,Data,Comment\n";
+      traceRows.forEach(f => {
+        const cmt = (comments[f.key] || "").replace(/"/g, '""');
+        csv += `${f.q},${f.ts},${f.rx ? "RX" : "TX"},${fmtId(f.id, f.ext)},${f.ext ? "EXT" : "STD"}${f.rtr ? "/RTR" : ""},${f.dlc},"${hexToBytes(f.hex, f.dlc).join(" ")}","${cmt}"\n`;
+      });
+      downloadFile("canhacker_trace.csv", csv, "text/csv");
+    };
+
+    $("btnExportComments").onclick = () => {
+      downloadFile("canhacker_comments.json", JSON.stringify(comments, null, 2), "application/json");
+    };
+
+    $("btnImportComments").onclick = () => $("fileComments").click();
+    $("fileComments").onchange = async e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const imported = JSON.parse(await file.text());
+        for (const [k, v] of Object.entries(imported)) {
+          await saveComment(k, String(v));
+        }
+        syncCommentInputs();
+        toast("Imported comments");
+      } catch {
+        toast("Invalid JSON file", true);
+      }
+      e.target.value = "";
+    };
+
+    $("btnTarget").onclick = () => {
+      $("targetUrlInput").value = apiBase;
+      $("targetModal").classList.remove("hidden");
+    };
+    $("btnCloseTarget").onclick = () => $("targetModal").classList.add("hidden");
+    $("btnSaveTarget").onclick = () => {
+      apiBase = $("targetUrlInput").value.trim().replace(/\/+$/, "");
+      localStorage.setItem(STORAGE_TARGET, apiBase);
+      $("targetModal").classList.add("hidden");
+      if (apiBase.includes("onrender.com") || apiBase.includes("key=")) {
+        $("pollRate").value = "1200";
+        restartPollTimer();
+      }
+      lastSeq = 0;
+      loadCommentsFromEsp();
+      pollOnce();
+      toast("Target URL updated");
+    };
+
+    // Default faster poll on LAN, rate-limit-safe 1200ms on tunnel
+    const isTunnel = location.hostname.includes("onrender.com") || apiBase.includes("onrender.com") || (new URLSearchParams(location.search).has("key"));
+    $("pollRate").value = isTunnel ? "1200" : "400";
+
+    // Init
+    renderTxList();
+    loadCommentsFromEsp();
+    pollOnce();
+    restartPollTimer();
+  </script>
+</body>
+</html>
