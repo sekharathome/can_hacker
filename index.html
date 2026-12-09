@@ -408,13 +408,15 @@
         <button id="btnClearTrace">Clear Trace</button>
         <button id="btnExportTrace">Export Trace CSV</button>
         <span style="color:var(--muted); font-size:12px;">Showing last <b id="traceCount">0</b> frames (max 500 in browser)</span>
+        <span id="clockStatus" style="color:var(--muted); font-size:12px;">Clock syncing…</span>
       </div>
       <div class="table-wrap" id="traceWrap">
         <table>
           <thead>
             <tr>
               <th>#</th>
-              <th>Time (ms)</th>
+              <th>Timestamp (local)</th>
+              <th>Elapsed (ms)</th>
               <th>Dir</th>
               <th>ID</th>
               <th>DLC</th>
@@ -424,7 +426,7 @@
             </tr>
           </thead>
           <tbody id="traceBody">
-            <tr><td colspan="8" class="empty-msg">No trace frames yet.</td></tr>
+            <tr><td colspan="9" class="empty-msg">No trace frames yet.</td></tr>
           </tbody>
         </table>
       </div>
@@ -533,7 +535,10 @@
 
     const qp = new URLSearchParams(location.search);
     if (qp.get("target")) localStorage.setItem(STORAGE_TARGET, qp.get("target").trim().replace(/\/+$/, ""));
-    let apiBase = (localStorage.getItem(STORAGE_TARGET) || (isExternalHost ? DEFAULT_REMOTE_URL : "")).replace(/\/+$/, "");
+    // When opened from the ESP32 fallback AP, always call the local ESP32 API.
+    // This prevents any previously saved external relay URL from overriding the local portal.
+    const isDirectEsp32 = location.hostname === "192.168.4.1";
+    let apiBase = (isDirectEsp32 ? "" : (localStorage.getItem(STORAGE_TARGET) || (isExternalHost ? DEFAULT_REMOTE_URL : ""))).replace(/\/+$/, "");
     let tunnelPass = qp.get("key") || localStorage.getItem(STORAGE_PASS) || "";
     let paused = false;
     let busOpen = true;
@@ -627,6 +632,19 @@
         body: body.toString()
       });
       return res;
+    }
+
+    async function syncEspClock() {
+      try {
+        const res = await postForm("api/time", { epoch: String(Date.now()) });
+        if (res.ok) {
+          const status = $("clockStatus");
+          if (status) status.textContent = "Clock synced";
+        }
+      } catch (err) {
+        const status = $("clockStatus");
+        if (status) status.textContent = "Clock not synced";
+      }
     }
 
     async function loadCommentsFromEsp() {
@@ -811,12 +829,20 @@
       frames.forEach(f => {
         const key = rowKey(f.i, !!f.e);
         traceRows.push({
-          q: f.q, ts: f.ts, rx: !!f.rx, id: f.i, ext: !!f.e, rtr: !!f.r,
+          q: f.q, ts: f.ts, ep: Number(f.ep || 0), rx: !!f.rx, id: f.i, ext: !!f.e, rtr: !!f.r,
           dlc: f.d, hex: f.b, key
         });
       });
       if (traceRows.length > 500) traceRows = traceRows.slice(-500);
       renderTraceTable();
+    }
+
+    function formatFrameTimestamp(epochMs) {
+      if (!epochMs || !Number.isFinite(epochMs)) return "Not synced";
+      const d = new Date(epochMs);
+      const date = d.toLocaleDateString();
+      const time = d.toLocaleTimeString([], { hour12: false });
+      return `${date} ${time}.${String(d.getMilliseconds()).padStart(3, "0")}`;
     }
 
     function renderTraceTable() {
@@ -825,7 +851,7 @@
       const filtered = traceRows.filter(f => passesFilter(f.key, f.id, f.ext, f.rtr, f.hex));
       $("traceCount").textContent = filtered.length;
       if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="8" class="empty-msg">No matching trace frames.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="empty-msg">No matching trace frames.</td></tr>`;
         return;
       }
       const html = filtered.map(f => {
@@ -834,7 +860,8 @@
         const cmt = (comments[f.key] || "").replace(/</g, "&lt;");
         return `<tr>
           <td>${f.q}</td>
-          <td>${f.ts}</td>
+          <td class="mono">${formatFrameTimestamp(f.ep)}</td>
+          <td class="mono">+${f.ts}</td>
           <td><span class="badge ${f.rx ? "b-rx" : "b-tx"}">${f.rx ? "RX" : "TX"}</span></td>
           <td class="id-cell">${fmtId(f.id, f.ext)}<span class="badge ${f.ext ? "b-ext" : "b-std"}">${f.ext ? "EXT" : "STD"}</span></td>
           <td>${f.dlc}</td>
@@ -1176,10 +1203,11 @@
     };
 
     $("btnExportTrace").onclick = () => {
-      let csv = "Seq,Time_ms,Dir,ID,Type,DLC,Data,Comment\n";
+      let csv = "Seq,Timestamp_Local,Epoch_ms,Elapsed_ms,Dir,ID,Type,DLC,Data,Comment\n";
       traceRows.forEach(f => {
         const cmt = (comments[f.key] || "").replace(/"/g, '""');
-        csv += `${f.q},${f.ts},${f.rx ? "RX" : "TX"},${fmtId(f.id, f.ext)},${f.ext ? "EXT" : "STD"}${f.rtr ? "/RTR" : ""},${f.dlc},"${hexToBytes(f.hex, f.dlc).join(" ")}","${cmt}"\n`;
+        const stamp = formatFrameTimestamp(f.ep).replace(/"/g, '""');
+        csv += `${f.q},"${stamp}",${f.ep || ""},${f.ts},${f.rx ? "RX" : "TX"},${fmtId(f.id, f.ext)},${f.ext ? "EXT" : "STD"}${f.rtr ? "/RTR" : ""},${f.dlc},"${hexToBytes(f.hex, f.dlc).join(" ")}","${cmt}"\n`;
       });
       downloadFile("canhacker_trace.csv", csv, "text/csv");
     };
@@ -1259,6 +1287,9 @@
       pollOnce();
     }
     restartPollTimer();
+    syncEspClock();
+    setInterval(syncEspClock, 60000);
   </script>
 </body>
 </html>
+
